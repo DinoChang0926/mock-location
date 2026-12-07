@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">模擬定位</string>
+
+    <string name="notification_channel_name">模擬定位</string>
+    <string name="notification_title">模擬定位中</string>
+    <string name="action_stop">停止</string>
+    <string name="action_start">開始</string>
+    <string name="action_apply">套用</string>
+    <string name="action_open_developer_options">開啟開發人員選項</string>
+
+    <string name="mock_app_not_selected">尚未把本 App 設為模擬位置應用程式。請到「開發人員選項 → 選取模擬位置資訊應用程式」選擇本 App。</string>
+    <string name="coordinate_label">座標（緯度,經度）</string>
+    <string name="coordinate_placeholder">60.200904,25.183317</string>
+    <string name="coordinate_error_format">格式應為「緯度,經度」，例如 60.200904,25.183317</string>
+    <string name="coordinate_error_latitude">緯度需在 -90 到 90 之間</string>
+    <string name="coordinate_error_longitude">經度需在 -180 到 180 之間</string>
+
+    <string name="status_idle_no_target">在地圖上點一下，或輸入座標</string>
+    <string name="status_idle">已選定：%1$s</string>
+    <string name="status_running">模擬中：%1$s</string>
+    <string name="status_failed">失敗：%1$s</string>
+
+    <string name="error_location_permission_missing">沒有定位權限</string>
+    <string name="error_not_mock_app">本 App 尚未被選為模擬位置應用程式</string>
+    <string name="error_cleanup_failed">還原真實定位時出錯：%1$s</string>
+    <string name="error_permission_denied">需要定位權限才能開始模擬</string>
+</resources>
