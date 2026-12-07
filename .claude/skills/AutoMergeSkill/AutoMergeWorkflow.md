@@ -18,7 +18,7 @@ customized: 2026-12-07
 ### 1. 目的：兩段式把成果送上線 —— 先進 Dev，測過、確認後再進 master
 
 ```
-feature ──(段一：MR + ⛔確認)──▶ Dev ──(在 Dev 實測；FAIL 回 feature 分支修)──(段二：安全審查 + ⛔確認)──▶ master
+feature ──(段一：MR，檢查通過直接合)──▶ Dev ──(在 Dev 實測；FAIL 回 feature 分支修)──(段二：安全審查 + ⛔確認)──▶ master
 ```
 
 - **段一（Phase 0–9）**：把 dev-review 審過、預先自測過的 feature branch 合進 dev 等價分支（人工實測還沒做，在 Dev 上做）
@@ -33,14 +33,15 @@ feature ──(段一：MR + ⛔確認)──▶ Dev ──(在 Dev 實測；FAI
 AutoMerge 是收尾鏈的最後一棒（dev-start → 實作 → dev-review → SessionLog → **AutoMerge**）。
 它不做新功能、不修需求、不順手重構。過程中發現 code 有問題 → **回 dev-review 修**，不在 AutoMerge 裡硬修。
 
-### 2. 唯一硬 PAUSE 類型 = merge 前
+### 2. 唯一硬 PAUSE 類型 = 合進 master 前
 
-全流程只有一種 ⛔ 核可型暫停：**merge 進某個分支之前**（含 merge 前的 base SHA 漂移再檢查）。
-兩段式下會出現兩次：合進 Dev 前一次（Phase 7.2.5）、合進 master 前一次（Phase 10.3）。
-每一次都 MUST 單獨取得使用者核可 —— chain 前的 confirm 不覆蓋它，「全部幫我做完」這類概括核可也不涵蓋它，
-**合 Dev 時的那次 yes 也不涵蓋合 master**。
+全流程只有一種 ⛔ 核可型暫停：**合進 master 之前** —— 段二合進 `RELEASE_BRANCH`（Phase 10.3）；分支規則例外 repo 的段一直接合正式分支時也算（Phase 7.2.5 第 5 點）；含 merge 前的 SHA 漂移再檢查。
+MUST 單獨取得使用者核可 —— chain 前的 confirm 不覆蓋它，「全部幫我做完」這類概括核可也不涵蓋它。
 
-其餘動作（commit + push、開 MR、MR 前 SHA 漂移檢查）**執行後告知**，不停下等核可。
+> 🔄 **2026-12-07 使用者拍板**（政策代號 `DEV-MERGE-NO-CONFIRM`）：段一合進 Dev **不再停下確認**（Phase 7.2.5 檢查通過就 merge、執行後告知）。
+> Dev 是測試用的整合分支，合進去之後還有 Dev 實測，以及合 master 前的安全審查與 ⛔ 確認把關。
+
+其餘動作（commit + push、開 MR、MR 前 SHA 漂移檢查、合進 Dev）**執行後告知**，不停下等核可。
 
 但以下情況仍要停 —— 它們是**判斷缺口**，不是確認摩擦：
 - review 出現 NEEDS_HUMAN（AI 無法自行裁定的 finding）
@@ -139,8 +140,8 @@ STATE = {
   release_sha:   <Phase 10.1 記錄的 RELEASE_BRANCH SHA>,
   promote_url:   <Dev→master 的 MR 連結或空>,
   promoted:      true | false,      # 段二：已合進 RELEASE_BRANCH
-  # mock-location 客製欄位（兩個硬 PAUSE 呈現前就寫進 ticket master，使用者可能在別的 session 才回 yes）
-  approved_feature_sha: <7.2.5 呈現給使用者的 feature HEAD SHA，Phase 8 --match-head-commit 用>,
+  # mock-location 客製欄位（記下當下就寫進 ticket master，跨 session resume 時才有值可用）
+  approved_feature_sha: <7.2.5 記下的 feature HEAD SHA，Phase 8 --match-head-commit 用>,
   reviewed_dev_sha:     <10.2 安全審查時的 Dev HEAD SHA，10.3 比對與 10.4 --match-head-commit 用>,
 }
 ```
@@ -194,12 +195,14 @@ STATE = {
   全部沒命中 → **跳過**，記 `review_rounds: 0（dev-review 已審同一份 diff）`
 - **7.2 處理 finding**（7.1 有跑才有）：CRITICAL → 回 dev-review Step 3 重跑（不在 AutoMerge 內硬修）；NEEDS_HUMAN → 停下問；其餘依 ReviewSkill 規則
 - **7.2.1 CI gate**：依 `CI_GATE` 等 pipeline 結果；失敗 → 回 dev-review
-- **7.2.5 ⛔ merge 前硬 PAUSE（唯一硬 PAUSE）**：
-  1. 再做一次 base SHA 漂移檢查
-  2. 呈現：MR 連結、review 結果摘要、CI 狀態、將合進哪個分支、merge 方式
-  3. 等使用者明確回 `[yes]` / `[no]`。chain 前的核可、概括核可**都不算**
-  4. `[no]` → `STATE.merged = false`，跳 Phase 9
-- 客製（mock-location）：7.1 重審最多 3 輪（同 dev-review auto-fix 上限），超過停下交使用者；無 CI（`CI_GATE` 無），7.2.1 跳過；7.2.5 呈現時另外列出並記下 feature 分支的 HEAD SHA（`git rev-parse origin/<feature>`），寫進 `STATE.approved_feature_sha`，Phase 8 merge 綁定它
+- **7.2.5 merge 前檢查（2026-12-07 使用者拍板：合進 Dev 不停下等核可，檢查通過就 merge、執行後告知）**：
+  1. 再做一次 base SHA 漂移檢查；有漂移 → 回 Phase 2 再同步
+  2. 記下 feature branch 的 HEAD SHA，Phase 8 merge 時綁定它（之後 head 若又多了 commit，merge 失敗、回 7.1 重新判定）
+  3. 以下任一情況**改為停下問**（判斷缺口，不是確認摩擦）：7.1 / 7.2 有未處理的 NEEDS_HUMAN、CI 逾時（CI 失敗照 7.2.1 回 dev-review）、Phase 2 的衝突解法涉及語意取捨
+  4. 使用者事先明示「先別合 / 只開 PR」或帶 `--no-mr` → `STATE.merged = false`，跳 Phase 9
+  5. ⛔ **專案設定檔 `## 分支規則例外` 登記的 repo**（`RELEASE_BRANCH` 為「無」，段一目標就是正式分支，不論分支名叫什麼）→ **不適用「不停下」**：先照 10.2 第 1 項跑 `security-reviewer`（`base` = `TARGET_BRANCH`、`head` = feature branch，Critical / High → 不合、回 dev-review 修；NEEDS_HUMAN → 停下問），再照 10.3 的硬 PAUSE 呈現（「Dev 測試結果」欄填「不適用：無 Dev」）並等使用者明確回 `[yes]` / `[no]`，`[no]` → `STATE.merged = false`，跳 Phase 9（2026-12-07 使用者拍板：只有合進 Dev 等整合分支才不問；每次合進正式分支前都要有安全審查）
+  6. 合進 Dev 後回報時一併列出：MR 連結、review 結果摘要、CI 狀態、merge commit
+- 客製（mock-location）：7.1 重審最多 3 輪（同 dev-review auto-fix 上限），超過停下交使用者；無 CI（`CI_GATE` 無），7.2.1 跳過；7.2.5 記下 feature 分支的 HEAD SHA（`git rev-parse origin/<feature>`），寫進 `STATE.approved_feature_sha`，Phase 8 merge 綁定它
 
 ### Phase 8 — Merge 進 Dev
 - **8.1 merge**：依 `MERGE_METHOD` 執行
@@ -209,7 +212,7 @@ STATE = {
   label 不存在時先 `gh label create "status: on-dev"`（見 GitHubIssueSkill「gh 操作」段）；
   沒有段二（分支規則例外）→ Jira transition → 完成（`target_status_id`），已在完成 → skip
 - **8.4 寫工作日誌**：`STATE.merged = true` 後 chain `WorklogSkill`，記一筆到 `D:\Repo\工作日誌\<ISO 年>\<ISO 年>-W<週>.html`（issue / repo / branch / 摘要 / commit / PR / 合進 Dev 時間 / 主檔）。沒合進 Dev → 不寫
-- 客製（mock-location）：`gh pr merge <PR> --merge --match-head-commit <STATE.approved_feature_sha>`（yes 之後 head 若多了 commit，merge 會失敗，回 7.2.5 重新呈現），**不加** `--delete-branch`；沒有 Dev 環境可部署 —— Dev 實測由使用者在本機從 `Dev` build APK 裝到手機（見 `DEV_TEST`）
+- 客製（mock-location）：`gh pr merge <PR> --merge --match-head-commit <STATE.approved_feature_sha>`（記下之後 head 若又多了 commit，merge 會失敗，回 7.1 重新判定要不要重審），**不加** `--delete-branch`；沒有 Dev 環境可部署 —— Dev 實測由使用者在本機從 `Dev` build APK 裝到手機（見 `DEV_TEST`）
 
 ### Phase 9 — 段一收尾，等 Dev 測試
 - **9.0 沒 merge 的分支**（`STATE.merged = false`）：不切 Jira、不 seal，問使用者 Jira 要不要改狀態、改成什麼
@@ -239,7 +242,7 @@ STATE = {
 - **10.3 ⛔ merge 前硬 PAUSE**：
   1. 再做一次 `release_sha` 漂移檢查
   2. 呈現：要合入 master 的 commit 清單（本單 / 非本單分開）、Dev 測試結果、安全審查結果、CI 狀態、合入方式
-  3. 等使用者明確回 `[yes]` / `[no]`。段一的 yes、chain 前的核可、概括核可**都不算**
+  3. 等使用者明確回 `[yes]` / `[no]`。段一自動合進 Dev、chain 前的核可、概括核可**都不算**核可
   4. `[no]` → `STATE.promoted = false`，跳 10.6
 - **10.4 merge 進 master**：依 `PROMOTE_METHOD` 執行；確認 master 確實含 Dev 的 HEAD 後 `STATE.promoted = true`
 - **10.5 Jira transition → 完成**：用 `target_status_id`；已在完成 → skip。移除 `next_chain`，交回 dev-review 寫 `sealed`。
@@ -288,7 +291,7 @@ STATE = {
 - [ ] master 只從 Dev 合入（Phase 10），feature 沒有任何路徑直接進 master
 - [ ] 段一 7.1 review 為條件式（dev-review 後 diff 有變才重審），審的是 MR 完整 diff
 - [ ] 段二 10.2 一律跑 `security-reviewer`，範圍是 `RELEASE_BRANCH..TARGET_BRANCH` 全部改動
-- [ ] 兩個 merge 前硬 PAUSE（7.2.5、10.3）都在，且沒有被任何「自動 yes」條件繞過
+- [ ] 合 master 前的硬 PAUSE（10.3）在，且沒有被任何「自動 yes」條件繞過；段一 7.2.5 的停下條件（NEEDS_HUMAN / CI 逾時 / 語意衝突 / 使用者事先明示先別合 / 專案設定檔登記的分支規則例外 repo）都在
 - [ ] 段一結束停在 9.3 等 Dev 實測，不自動接段二；feature branch 段一不刪
 - [ ] Jira「完成」只在進 master 後切（沒有段二的 repo 除外）
 - [ ] 發布前自掃排在 description 產生之後、送出之前
