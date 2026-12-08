@@ -12,23 +12,18 @@ sealed interface CoordinateParseResult {
 }
 
 /**
- * Parses "latitude,longitude" text, the order Google Maps uses when copying a point.
- * Accepts spaces around the comma and the full-width comma, so text typed on a CJK keyboard works.
+ * Parses coordinate text typed or pasted by the user.
+ * Accepts decimal "latitude,longitude" and degrees-minutes-seconds such as 25°02'02.3"N 121°33'52.1"E.
  */
 object CoordinateParser {
 
-    private const val FULL_WIDTH_COMMA = '，'
+    // Order matters: the decimal format claims any text, so it goes last.
+    private val formats: List<CoordinateTextFormat> = listOf(DegreesMinutesSecondsFormat, DecimalCoordinateFormat)
 
-    // Plain decimal only: rejects forms Double parsing would otherwise accept, such as "NaN", "1e5" or "60.2d".
-    private val decimalNumber = Regex("""[+-]?(\d+(\.\d*)?|\.\d+)""")
+    fun parse(text: String): CoordinateParseResult =
+        formats.firstNotNullOfOrNull { format -> format.parse(text) } ?: failure(CoordinateParseError.InvalidFormat)
 
-    fun parse(text: String): CoordinateParseResult {
-        val parts = text.replace(FULL_WIDTH_COMMA, ',').split(',')
-        if (parts.size != 2) return failure(CoordinateParseError.InvalidFormat)
-
-        val latitude = parseNumber(parts[0]) ?: return failure(CoordinateParseError.InvalidFormat)
-        val longitude = parseNumber(parts[1]) ?: return failure(CoordinateParseError.InvalidFormat)
-
+    internal fun checkRange(latitude: Double, longitude: Double): CoordinateParseResult {
         if (latitude !in Coordinate.MINIMUM_LATITUDE..Coordinate.MAXIMUM_LATITUDE) {
             return failure(CoordinateParseError.LatitudeOutOfRange)
         }
@@ -38,11 +33,5 @@ object CoordinateParser {
         return CoordinateParseResult.Success(Coordinate(latitude, longitude))
     }
 
-    private fun parseNumber(part: String): Double? {
-        val trimmed = part.trim()
-        if (!decimalNumber.matches(trimmed)) return null
-        return trimmed.toDouble()
-    }
-
-    private fun failure(error: CoordinateParseError) = CoordinateParseResult.Failure(error)
+    internal fun failure(error: CoordinateParseError) = CoordinateParseResult.Failure(error)
 }
