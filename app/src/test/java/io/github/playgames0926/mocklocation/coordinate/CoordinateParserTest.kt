@@ -81,6 +81,72 @@ class CoordinateParserTest {
         assertFailure("60.2,", CoordinateParseError.InvalidFormat)
     }
 
+    private fun parsedText(text: String): String {
+        val result = CoordinateParser.parse(text)
+        check(result is CoordinateParseResult.Success) { "expected success for $text but got $result" }
+        return result.coordinate.toText()
+    }
+
+    @Test
+    fun parse_degreesMinutesSeconds_googleMapsForm() {
+        assertEquals("25.033972,121.564472", parsedText("25°02'02.3\"N 121°33'52.1\"E"))
+    }
+
+    @Test
+    fun parse_degreesMinutesSeconds_southAndWestAreNegative() {
+        assertEquals("-33.856785,-151.215298", parsedText("33°51'24.425\"S 151°12'55.073\"W"))
+    }
+
+    @Test
+    fun parse_degreesMinutesSeconds_separatorsAndCase() {
+        val expected = "25.033972,121.564472"
+        assertEquals(expected, parsedText("25°02'02.3\"N,121°33'52.1\"E"))
+        assertEquals(expected, parsedText("  25°02'02.3\"n ， 121°33'52.1\"e  "))
+        assertEquals(expected, parsedText("25° 02' 02.3\" N   121° 33' 52.1\" E"))
+    }
+
+    @Test
+    fun parse_degreesMinutesSeconds_lookAlikeSymbols() {
+        val expected = "25.033972,121.564472"
+        assertEquals(expected, parsedText("25°02′02.3″N 121°33′52.1″E"))
+        assertEquals(expected, parsedText("25°02’02.3”N 121°33’52.1”E"))
+        assertEquals(expected, parsedText("25º02＇02.3＂N 121º33＇52.1＂E"))
+    }
+
+    @Test
+    fun parse_degreesMinutesSeconds_integerSecondsAndBoundaries() {
+        assertEquals("25.033889,121.564444", parsedText("25°2'2\"N 121°33'52\"E"))
+        assertEquals("90.000000,180.000000", parsedText("90°00'00\"N 180°00'00\"E"))
+    }
+
+    @Test
+    fun parse_degreesMinutesSeconds_minutesOrSecondsOfSixty_returnInvalidFormat() {
+        assertFailure("25°60'00\"N 121°33'52.1\"E", CoordinateParseError.InvalidFormat)
+        assertFailure("25°02'60\"N 121°33'52.1\"E", CoordinateParseError.InvalidFormat)
+        assertFailure("25°02'02.3\"N 121°33'60.0\"E", CoordinateParseError.InvalidFormat)
+    }
+
+    @Test
+    fun parse_degreesMinutesSeconds_hemisphereOnWrongAxis_returnsInvalidFormat() {
+        assertFailure("25°02'02.3\"E 121°33'52.1\"N", CoordinateParseError.InvalidFormat)
+        assertFailure("25°02'02.3\"N 121°33'52.1\"N", CoordinateParseError.InvalidFormat)
+        assertFailure("121°33'52.1\"E 25°02'02.3\"N", CoordinateParseError.InvalidFormat)
+    }
+
+    @Test
+    fun parse_degreesMinutesSeconds_outOfRange_returnsRangeErrors() {
+        assertFailure("90°00'01\"N 121°33'52.1\"E", CoordinateParseError.LatitudeOutOfRange)
+        assertFailure("25°02'02.3\"N 180°00'00.1\"E", CoordinateParseError.LongitudeOutOfRange)
+    }
+
+    @Test
+    fun parse_degreesMinutesSeconds_malformed_returnsInvalidFormat() {
+        assertFailure("25°02'02.3\"N", CoordinateParseError.InvalidFormat)
+        assertFailure("25°02'02.3\" 121°33'52.1\"E", CoordinateParseError.InvalidFormat)
+        assertFailure("25°02.5'N 121°33.8'E", CoordinateParseError.InvalidFormat)
+        assertFailure("25.0339°N, 121.5645°E", CoordinateParseError.InvalidFormat)
+    }
+
     @Test
     fun toText_roundTripsThroughParser() {
         val coordinate = Coordinate(60.200904, 25.183317)
