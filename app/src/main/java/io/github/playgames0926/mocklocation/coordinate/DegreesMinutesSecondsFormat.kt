@@ -28,11 +28,19 @@ internal object DegreesMinutesSecondsFormat : CoordinateTextFormat {
         '，' to ',', // full-width comma
     )
 
+    // Some keyboards (Samsung Chinese layout, observed on one device) insert a whole quote pair per key press,
+    // so hand-typed text reads 25°02‘’02.3“”N. Collapse each pair to one symbol before the per-character mapping.
+    private val pairedQuoteReplacements = mapOf(
+        "‘’" to "'",
+        "“”" to "\"",
+    )
+
     private const val HALF = """(\d{1,3})\s*°\s*(\d{1,2})\s*'\s*(\d{1,2}(?:\.\d+)?)\s*"\s*([NSEW])"""
     private val pattern = Regex("""\s*$HALF\s*,?\s*$HALF\s*""", RegexOption.IGNORE_CASE)
 
     override fun parse(text: String): CoordinateParseResult? {
-        val normalized = text.map { character -> symbolReplacements[character] ?: character }.joinToString("")
+        val unpaired = pairedQuoteReplacements.entries.fold(text) { current, (pair, single) -> current.replace(pair, single) }
+        val normalized = unpaired.map { character -> symbolReplacements[character] ?: character }.joinToString("")
         if (DEGREE_SIGN !in normalized) return null
 
         val groups = pattern.matchEntire(normalized)?.groupValues ?: return invalidFormat()

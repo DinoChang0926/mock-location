@@ -114,6 +114,13 @@ class CoordinateParserTest {
     }
 
     @Test
+    fun parse_degreesMinutesSeconds_quotePairsFromKeyboard() {
+        // Samsung Chinese keyboard inserts a full pair per key press.
+        assertEquals("25.033972,121.564472", parsedText("25°02‘’02.3“”N 121°33‘’52.1“”E"))
+        assertEquals("25.033972,121.564472", parsedText("25°02‘’02.3“”N，121°33‘’52.1“”E"))
+    }
+
+    @Test
     fun parse_degreesMinutesSeconds_integerSecondsAndBoundaries() {
         assertEquals("25.033889,121.564444", parsedText("25°2'2\"N 121°33'52\"E"))
         assertEquals("90.000000,180.000000", parsedText("90°00'00\"N 180°00'00\"E"))
