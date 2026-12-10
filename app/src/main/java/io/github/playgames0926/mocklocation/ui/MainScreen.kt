@@ -17,6 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +41,7 @@ import io.github.playgames0926.mocklocation.coordinate.Coordinate
 import io.github.playgames0926.mocklocation.coordinate.CoordinateParseError
 import io.github.playgames0926.mocklocation.coordinate.CoordinateParseResult
 import io.github.playgames0926.mocklocation.coordinate.CoordinateParser
+import io.github.playgames0926.mocklocation.memory.MemoryPinStore
 import io.github.playgames0926.mocklocation.mock.MockLocationPermission
 import io.github.playgames0926.mocklocation.mock.MockLocationService
 import io.github.playgames0926.mocklocation.mock.MockLocationStatus
@@ -60,6 +62,12 @@ private val runtimePermissions: Array<String> = buildList {
 fun MainScreen() {
     val context = LocalContext.current
     val status by MockLocationStatusHolder.status.collectAsStateWithLifecycle()
+    val lastPushedCoordinate by MockLocationStatusHolder.lastPushedCoordinate.collectAsStateWithLifecycle()
+    val memoryPins by MemoryPinStore.pins.collectAsStateWithLifecycle()
+    val memoryLoadFailed by MemoryPinStore.loadFailed.collectAsStateWithLifecycle()
+    var showMemoryList by rememberSaveable { mutableStateOf(false) }
+    // The coordinate the user pressed Start for; it becomes a pin only once the service has pushed it.
+    var pendingStart by remember { mutableStateOf<Coordinate?>(null) }
     var target by rememberSaveable(stateSaver = coordinateSaver) { mutableStateOf(null) }
     var coordinateText by rememberSaveable { mutableStateOf("") }
     var coordinateError by rememberSaveable { mutableStateOf<CoordinateParseError?>(null) }
@@ -82,6 +90,20 @@ fun MainScreen() {
         }
     }
 
+    // Only a Start press sets pendingStart (selectTarget never does, and Start is shown only when not running),
+    // so moving the target while running is never recorded.
+    // Recorded on the first push every sink accepted, not on Running: runPushLoop publishes Running before it pushes.
+    LaunchedEffect(lastPushedCoordinate) {
+        val pending = pendingStart ?: return@LaunchedEffect
+        if (lastPushedCoordinate == pending) {
+            MemoryPinStore.recordStart(pending)
+            pendingStart = null
+        }
+    }
+    LaunchedEffect(status) {
+        if (status is MockLocationStatus.Failed) pendingStart = null
+    }
+
     val isRunning = status is MockLocationStatus.Running
 
     fun selectTarget(coordinate: Coordinate) {
@@ -96,7 +118,17 @@ fun MainScreen() {
         val hasFineLocation = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true
         permissionDenied = !hasFineLocation
         val currentTarget = target
-        if (hasFineLocation && currentTarget != null) MockLocationService.start(context, currentTarget)
+        if (hasFineLocation && currentTarget != null) {
+            pendingStart = currentTarget
+            MockLocationService.start(context, currentTarget)
+        }
+    }
+
+    fun selectAndFocus(coordinate: Coordinate) {
+        coordinateText = coordinate.toText()
+        coordinateError = null
+        selectTarget(coordinate)
+        focusRequest = CameraFocusRequest(coordinate)
     }
 
     fun applyCoordinateText() {
@@ -140,16 +172,21 @@ fun MainScreen() {
             Button(onClick = { applyCoordinateText() }) {
                 Text(stringResource(R.string.action_apply))
             }
+            OutlinedButton(onClick = { showMemoryList = true }) {
+                Text(stringResource(R.string.action_memory))
+            }
         }
 
         TargetMap(
             target = target,
+            pins = memoryPins,
             focusRequest = focusRequest,
             onPick = { coordinate ->
                 coordinateText = coordinate.toText()
                 coordinateError = null
                 selectTarget(coordinate)
             },
+            onPinPick = { pin -> selectAndFocus(pin.coordinate) },
             modifier = Modifier.weight(1f).fillMaxWidth(),
         )
 
@@ -160,6 +197,20 @@ fun MainScreen() {
             canStart = target != null && isMockAppSelected,
             onStart = { permissionLauncher.launch(runtimePermissions) },
             onStop = { MockLocationService.stop(context) },
+        )
+    }
+
+    if (showMemoryList) {
+        MemoryPinListDialog(
+            pins = memoryPins,
+            loadFailed = memoryLoadFailed,
+            onSelect = { pin ->
+                selectAndFocus(pin.coordinate)
+                showMemoryList = false
+            },
+            onRename = { pin, newName -> MemoryPinStore.rename(pin.coordinate, newName) },
+            onDelete = { pin -> MemoryPinStore.delete(pin.coordinate) },
+            onDismiss = { showMemoryList = false },
         )
     }
 }

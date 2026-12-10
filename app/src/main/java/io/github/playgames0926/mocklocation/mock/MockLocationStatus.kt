@@ -16,7 +16,16 @@ object MockLocationStatusHolder {
     private val mutableStatus = MutableStateFlow<MockLocationStatus>(MockLocationStatus.Idle)
     val status: StateFlow<MockLocationStatus> = mutableStatus.asStateFlow()
 
+    private val mutableLastPushedCoordinate = MutableStateFlow<Coordinate?>(null)
+
+    /** The coordinate every sink accepted in the latest push round; null when not mocking or not pushed yet. */
+    val lastPushedCoordinate: StateFlow<Coordinate?> = mutableLastPushedCoordinate.asStateFlow()
+
     internal fun update(status: MockLocationStatus) {
         mutableStatus.value = status
+    }
+
+    internal fun updateLastPushed(coordinate: Coordinate?) {
+        mutableLastPushedCoordinate.value = coordinate
     }
 }

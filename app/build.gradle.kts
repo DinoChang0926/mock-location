@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.playgames0926.mocklocation"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
     }
 
     buildTypes {
@@ -51,6 +51,7 @@ dependencies {
     implementation(libs.play.services.location)
     implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.maplibre.android.sdk)
+    implementation(libs.gson)
 
     testImplementation(libs.junit)
 }

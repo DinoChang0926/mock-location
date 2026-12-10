@@ -25,4 +25,18 @@
     <string name="error_not_mock_app">本 App 尚未被選為模擬位置應用程式</string>
     <string name="error_cleanup_failed">還原真實定位時出錯：%1$s</string>
     <string name="error_permission_denied">需要定位權限才能開始模擬</string>
+
+    <string name="action_memory">記憶</string>
+    <string name="action_close">關閉</string>
+    <string name="action_rename">改名</string>
+    <string name="action_delete">刪除</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_save">儲存</string>
+    <string name="memory_list_title">記憶圖釘</string>
+    <string name="memory_list_empty">還沒有記憶圖釘。按「開始」模擬過的座標會自動記在這裡。</string>
+    <string name="memory_load_failed">之前存的圖釘讀不出來，已另外備份原始資料，清單從空的開始。</string>
+    <string name="memory_rename_title">圖釘名稱</string>
+    <string name="memory_rename_hint">留空會改回座標文字</string>
+    <string name="memory_delete_title">刪除圖釘？</string>
+    <string name="memory_delete_message">「%1$s」刪除後無法復原。</string>
 </resources>
