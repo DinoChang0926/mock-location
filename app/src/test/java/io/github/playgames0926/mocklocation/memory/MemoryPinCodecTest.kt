@@ -74,4 +74,21 @@ class MemoryPinCodecTest {
             }
         }
     }
+
+    /** Editors such as Windows Notepad can save UTF-8 with a byte order mark in front; such a file must still import. */
+    @Test
+    fun decode_leadingByteOrderMark_isAccepted() {
+        val pins = MemoryPinCodec.decode("﻿[{\"latitude\":25,\"longitude\":121.5,\"name\":\"家\"}]")
+        assertEquals(listOf(MemoryPin(Coordinate(25.0, 121.5), "家")), pins)
+    }
+
+    @Test
+    fun decode_outOfRange_messageCountsPinsFromOne() {
+        try {
+            MemoryPinCodec.decode("[{\"latitude\":1,\"longitude\":1,\"name\":\"a\"},{\"latitude\":91,\"longitude\":1,\"name\":\"b\"}]")
+            throw AssertionError("expected MemoryPinFormatException")
+        } catch (exception: MemoryPinFormatException) {
+            assertTrue(exception.message, exception.message!!.startsWith("第 2 個圖釘"))
+        }
+    }
 }

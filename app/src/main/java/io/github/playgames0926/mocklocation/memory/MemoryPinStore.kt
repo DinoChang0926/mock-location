@@ -48,6 +48,15 @@ object MemoryPinStore {
 
     fun delete(coordinate: Coordinate) = update { pins -> MemoryPinBook.delete(pins, coordinate) }
 
+    fun importPins(incoming: List<MemoryPin>): MemoryPinImportResult {
+        val result = MemoryPinBook.importPins(mutablePins.value, incoming)
+        update { result.pins }
+        return result
+    }
+
+    /** The current pins in the same JSON format the store keeps, for writing to an export file. */
+    fun exportText(): String = MemoryPinCodec.encode(mutablePins.value)
+
     private fun update(change: (List<MemoryPin>) -> List<MemoryPin>) {
         val currentPreferences = checkNotNull(preferences) { "MemoryPinStore.initialize was not called" }
         val updatedPins = change(mutablePins.value)
