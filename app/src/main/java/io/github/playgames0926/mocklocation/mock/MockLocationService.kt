@@ -76,6 +76,8 @@ class MockLocationService : LifecycleService() {
             return
         }
         sinks = createSinks()
+        // A fresh run starts unpushed, so a leftover value cannot stand in for this run's first push.
+        MockLocationStatusHolder.updateLastPushed(null)
         pushJob = lifecycleScope.launch { runPushLoop() }
     }
 
@@ -93,6 +95,7 @@ class MockLocationService : LifecycleService() {
                     currentSinkName = sink.name
                     sink.push(coordinate)
                 }
+                MockLocationStatusHolder.updateLastPushed(coordinate)
                 delay(PUSH_INTERVAL_MILLISECONDS)
             }
         } catch (exception: CancellationException) {
@@ -115,6 +118,7 @@ class MockLocationService : LifecycleService() {
         pushJob?.cancel()
         pushJob = null
         target = null
+        MockLocationStatusHolder.updateLastPushed(null)
         val cleanupFailure = stopSinks()
         sinks = emptyList()
         MockLocationStatusHolder.update(cleanupFailure ?: finalStatus)

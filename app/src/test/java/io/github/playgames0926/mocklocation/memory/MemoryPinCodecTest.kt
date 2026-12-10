@@ -1,0 +1,77 @@
+package io.github.playgames0926.mocklocation.memory
+
+import io.github.playgames0926.mocklocation.coordinate.Coordinate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MemoryPinCodecTest {
+
+    private fun roundTrip(pins: List<MemoryPin>) = MemoryPinCodec.decode(MemoryPinCodec.encode(pins))
+
+    @Test
+    fun emptyList_roundTrips() {
+        assertEquals(emptyList<MemoryPin>(), roundTrip(emptyList()))
+    }
+
+    @Test
+    fun coordinates_roundTripExactly() {
+        val pins = listOf(
+            MemoryPin(Coordinate(25.033964000123457, 121.56446812345678), "a"),
+            MemoryPin(Coordinate(-90.0, 180.0), "b"),
+            MemoryPin(Coordinate(90.0, -180.0), "c"),
+            MemoryPin(Coordinate(1e-9, -0.000001), "d"),
+        )
+        assertEquals(pins, roundTrip(pins))
+    }
+
+    @Test
+    fun specialNames_roundTrip() {
+        val names = listOf(
+            "line1\nline2",
+            "quote \" and back\\slash",
+            "comma, percent % plus +",
+            "台北 101",
+            "emoji \uD83D\uDCCD pin",
+            "",
+            "tab\tend",
+        )
+        val pins = names.mapIndexed { index, name -> MemoryPin(Coordinate(index.toDouble(), 0.0), name) }
+        assertEquals(pins, roundTrip(pins))
+    }
+
+    @Test
+    fun loneSurrogate_roundTripsUnchanged() {
+        val pins = listOf(MemoryPin(Coordinate(0.0, 0.0), "half \uD83D emoji"))
+        assertEquals(pins, roundTrip(pins))
+    }
+
+    @Test
+    fun encodedText_isPlainAscii() {
+        val text = MemoryPinCodec.encode(listOf(MemoryPin(Coordinate(0.0, 0.0), "台北 \uD83D\uDCCD \uD83D")))
+        assertTrue(text, text.all { character -> character.code in 0x20..0x7E })
+    }
+
+    @Test
+    fun corruptInputs_throwWithMessage() {
+        val inputs = listOf(
+            "not json {",
+            "{\"latitude\":1}",
+            "[1]",
+            "[{\"longitude\":1,\"name\":\"a\"}]",
+            "[{\"latitude\":\"x\",\"longitude\":1,\"name\":\"a\"}]",
+            "[{\"latitude\":1,\"longitude\":1}]",
+            "[{\"latitude\":1,\"longitude\":1,\"name\":5}]",
+            "[{\"latitude\":91,\"longitude\":1,\"name\":\"a\"}]",
+            "[{\"latitude\":1,\"longitude\":181,\"name\":\"a\"}]",
+        )
+        for (input in inputs) {
+            try {
+                MemoryPinCodec.decode(input)
+                throw AssertionError("expected MemoryPinFormatException for $input")
+            } catch (exception: MemoryPinFormatException) {
+                assertTrue(input, !exception.message.isNullOrBlank())
+            }
+        }
+    }
+}
