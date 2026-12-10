@@ -75,4 +75,47 @@ class MemoryPinBookTest {
         val pins = listOf(MemoryPin(origin, "a"))
         assertEquals(pins, MemoryPinBook.delete(pins, north(100.0)))
     }
+
+    @Test
+    fun importPins_newPlaces_appendedInFileOrderWithNames() {
+        val existing = listOf(MemoryPin(origin, "家"))
+        val incoming = listOf(MemoryPin(north(100.0), "公司"), MemoryPin(north(200.0), "車站"))
+        val result = MemoryPinBook.importPins(existing, incoming)
+        assertEquals(existing + incoming, result.pins)
+        assertEquals(2, result.addedCount)
+        assertEquals(0, result.skippedCount)
+    }
+
+    @Test
+    fun importPins_within20MetersOfExisting_skippedAndPhoneNameKept() {
+        val existing = listOf(MemoryPin(origin, "家"))
+        val result = MemoryPinBook.importPins(existing, listOf(MemoryPin(north(19.0), "別的名字")))
+        assertEquals(existing, result.pins)
+        assertEquals(0, result.addedCount)
+        assertEquals(1, result.skippedCount)
+    }
+
+    @Test
+    fun importPins_duplicatesInsideFile_onlyFirstAdded() {
+        val incoming = listOf(MemoryPin(origin, "第一個"), MemoryPin(north(10.0), "第二個"))
+        val result = MemoryPinBook.importPins(emptyList(), incoming)
+        assertEquals(listOf(MemoryPin(origin, "第一個")), result.pins)
+        assertEquals(1, result.addedCount)
+        assertEquals(1, result.skippedCount)
+    }
+
+    @Test
+    fun importPins_blankName_fallsBackToCoordinateText() {
+        val result = MemoryPinBook.importPins(emptyList(), listOf(MemoryPin(origin, "   ")))
+        assertEquals(listOf(MemoryPin(origin, "25.000000,121.500000")), result.pins)
+    }
+
+    @Test
+    fun importPins_emptyFile_leavesListUnchanged() {
+        val existing = listOf(MemoryPin(origin, "家"))
+        val result = MemoryPinBook.importPins(existing, emptyList())
+        assertEquals(existing, result.pins)
+        assertEquals(0, result.addedCount)
+        assertEquals(0, result.skippedCount)
+    }
 }

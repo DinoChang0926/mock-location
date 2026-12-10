@@ -5,10 +5,14 @@ import io.github.playgames0926.mocklocation.coordinate.distanceInMeters
 
 /**
  * A remembered coordinate. The coordinate is the pin's identity: pins are only added through
- * [MemoryPinBook.recordStart], which keeps every two pins more than [MemoryPinBook.SAME_PLACE_RADIUS_METERS] apart,
- * and pins are never moved. Pins read back from storage are trusted as stored and not re-checked.
+ * [MemoryPinBook.recordStart] and [MemoryPinBook.importPins], which keep every two pins more than
+ * [MemoryPinBook.SAME_PLACE_RADIUS_METERS] apart, and pins are never moved.
+ * Pins read back from storage are trusted as stored and not re-checked.
  */
 data class MemoryPin(val coordinate: Coordinate, val name: String)
+
+/** The pin list after an import, and how many pins from the file were added or skipped as already present. */
+data class MemoryPinImportResult(val pins: List<MemoryPin>, val addedCount: Int, val skippedCount: Int)
 
 /** Pure list operations on the remembered pins; every function returns a new list. */
 object MemoryPinBook {
@@ -35,6 +39,24 @@ object MemoryPinBook {
         val trimmedName = newName.trim()
         val name = trimmedName.ifEmpty { defaultName(coordinate) }
         return pins.map { pin -> if (pin.coordinate == coordinate) pin.copy(name = name) else pin }
+    }
+
+    /**
+     * Appends imported pins in file order. A pin within the same-place radius of one already kept (existing,
+     * or added earlier from the same file) is skipped, so the phone's pin and its name win (decided by the user
+     * on 2026-12-11). A blank imported name falls back to the coordinate text, as [rename] does.
+     */
+    fun importPins(existing: List<MemoryPin>, incoming: List<MemoryPin>): MemoryPinImportResult {
+        val pins = existing.toMutableList()
+        var skippedCount = 0
+        for (pin in incoming) {
+            if (nearestWithinRadius(pins, pin.coordinate) != null) {
+                skippedCount++
+                continue
+            }
+            pins += pin.copy(name = pin.name.trim().ifEmpty { defaultName(pin.coordinate) })
+        }
+        return MemoryPinImportResult(pins, incoming.size - skippedCount, skippedCount)
     }
 
     fun delete(pins: List<MemoryPin>, coordinate: Coordinate): List<MemoryPin> =

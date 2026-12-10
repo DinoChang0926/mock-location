@@ -1,5 +1,9 @@
 package io.github.playgames0926.mocklocation.ui
 
+import android.content.ActivityNotFoundException
+import androidx.annotation.StringRes
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,12 +28,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.playgames0926.mocklocation.R
 import io.github.playgames0926.mocklocation.memory.MemoryPin
+import io.github.playgames0926.mocklocation.memory.MemoryPinFormatException
+import io.github.playgames0926.mocklocation.memory.MemoryPinStore
+import java.io.IOException
 
 /**
  * Full-screen list of remembered pins. A Dialog is its own window, so [推論] taps on the list never reach
@@ -61,6 +69,7 @@ fun MemoryPinListDialog(
                     )
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
                 }
+                TransferBar(hasPins = pins.isNotEmpty())
                 if (loadFailed) {
                     Text(
                         text = stringResource(R.string.memory_load_failed),
@@ -115,6 +124,80 @@ fun MemoryPinListDialog(
         )
     }
 }
+
+/** Import, export-to-file and share buttons, with the outcome of the last action shown underneath. */
+@Composable
+private fun TransferBar(hasPins: Boolean) {
+    val context = LocalContext.current
+    var outcome by remember { mutableStateOf<TransferOutcome?>(null) }
+    val shareChooserTitle = stringResource(R.string.memory_share_chooser)
+
+    fun reason(exception: Exception): String = exception.message ?: exception.javaClass.simpleName
+
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        outcome = try {
+            val result = MemoryPinStore.importPins(MemoryPinTransfer.readPins(context, uri))
+            TransferOutcome(R.string.memory_import_result, listOf(result.addedCount, result.skippedCount), isError = false)
+        } catch (exception: MemoryPinFormatException) {
+            TransferOutcome(R.string.memory_import_failed, listOf(reason(exception)), isError = true)
+        } catch (exception: IOException) {
+            TransferOutcome(R.string.memory_import_failed, listOf(reason(exception)), isError = true)
+        } catch (exception: SecurityException) {
+            TransferOutcome(R.string.memory_import_failed, listOf(reason(exception)), isError = true)
+        }
+    }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(MemoryPinTransfer.FILE_MIME_TYPE),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        outcome = try {
+            MemoryPinTransfer.writeText(context, uri, MemoryPinStore.exportText())
+            TransferOutcome(R.string.memory_export_done, listOf(MemoryPinStore.pins.value.size), isError = false)
+        } catch (exception: IOException) {
+            TransferOutcome(R.string.memory_export_failed, listOf(reason(exception)), isError = true)
+        } catch (exception: SecurityException) {
+            TransferOutcome(R.string.memory_export_failed, listOf(reason(exception)), isError = true)
+        }
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        TextButton(onClick = { importLauncher.launch(MemoryPinTransfer.IMPORT_MIME_TYPES) }) {
+            Text(stringResource(R.string.memory_import))
+        }
+        TextButton(enabled = hasPins, onClick = { exportLauncher.launch(MemoryPinTransfer.exportFileName()) }) {
+            Text(stringResource(R.string.memory_export))
+        }
+        TextButton(enabled = hasPins, onClick = {
+            try {
+                context.startActivity(MemoryPinTransfer.shareIntent(context, MemoryPinStore.exportText(), shareChooserTitle))
+                outcome = null
+            } catch (exception: IOException) {
+                outcome = TransferOutcome(R.string.memory_export_failed, listOf(reason(exception)), isError = true)
+            } catch (exception: IllegalArgumentException) {
+                outcome = TransferOutcome(R.string.memory_export_failed, listOf(reason(exception)), isError = true)
+            } catch (exception: ActivityNotFoundException) {
+                outcome = TransferOutcome(R.string.memory_export_failed, listOf(reason(exception)), isError = true)
+            }
+        }) {
+            Text(stringResource(R.string.memory_share))
+        }
+    }
+    outcome?.let { shown ->
+        Text(
+            text = stringResource(shown.messageId, *shown.arguments.toTypedArray()),
+            color = if (shown.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+    }
+}
+
+/** Kept as a string id plus arguments, so the text follows a language or configuration change. */
+private data class TransferOutcome(@StringRes val messageId: Int, val arguments: List<Any>, val isError: Boolean)
 
 @Composable
 private fun MemoryPinRow(pin: MemoryPin, onSelect: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {

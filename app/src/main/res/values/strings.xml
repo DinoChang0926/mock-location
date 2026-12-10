@@ -39,4 +39,12 @@
     <string name="memory_rename_hint">留空會改回座標文字</string>
     <string name="memory_delete_title">刪除圖釘？</string>
     <string name="memory_delete_message">「%1$s」刪除後無法復原。</string>
+    <string name="memory_import">匯入</string>
+    <string name="memory_export">匯出檔案</string>
+    <string name="memory_share">分享</string>
+    <string name="memory_share_chooser">分享記憶圖釘</string>
+    <string name="memory_import_result">匯入完成：新增 %1$d 個，略過 %2$d 個（20 公尺內已有圖釘）</string>
+    <string name="memory_import_failed">匯入失敗，沒有改動任何圖釘：%1$s</string>
+    <string name="memory_export_done">已匯出 %1$d 個圖釘</string>
+    <string name="memory_export_failed">匯出失敗：%1$s</string>
 </resources>

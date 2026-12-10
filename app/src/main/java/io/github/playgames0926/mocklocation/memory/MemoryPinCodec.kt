@@ -39,33 +39,35 @@ object MemoryPinCodec {
         val root = try {
             JsonParser.parseString(text)
         } catch (exception: JsonParseException) {
-            throw MemoryPinFormatException("not valid JSON", exception)
+            throw MemoryPinFormatException("不是有效的 JSON 檔", exception)
         }
-        if (!root.isJsonArray) throw MemoryPinFormatException("expected a JSON array")
+        if (!root.isJsonArray) throw MemoryPinFormatException("檔案內容不是圖釘清單")
         return root.asJsonArray.mapIndexed { index, element -> decodePin(index, element) }
     }
 
+    /** Messages are shown to the user, so pins are counted from 1. */
     private fun decodePin(index: Int, element: JsonElement): MemoryPin {
-        if (!element.isJsonObject) throw MemoryPinFormatException("pin $index is not an object")
+        val pinNumber = index + 1
+        if (!element.isJsonObject) throw MemoryPinFormatException("第 $pinNumber 個圖釘格式不對")
         val pin = element.asJsonObject
-        val latitude = readDouble(pin, index, LATITUDE)
-        val longitude = readDouble(pin, index, LONGITUDE)
+        val latitude = readDouble(pin, pinNumber, LATITUDE)
+        val longitude = readDouble(pin, pinNumber, LONGITUDE)
         if (latitude !in Coordinate.MINIMUM_LATITUDE..Coordinate.MAXIMUM_LATITUDE ||
             longitude !in Coordinate.MINIMUM_LONGITUDE..Coordinate.MAXIMUM_LONGITUDE
         ) {
-            throw MemoryPinFormatException("pin $index is out of range: $latitude,$longitude")
+            throw MemoryPinFormatException("第 $pinNumber 個圖釘座標超出範圍：$latitude,$longitude")
         }
         val name = pin.get(NAME)
         if (name == null || !name.isJsonPrimitive || !name.asJsonPrimitive.isString) {
-            throw MemoryPinFormatException("pin $index has no text field '$NAME'")
+            throw MemoryPinFormatException("第 $pinNumber 個圖釘缺少文字欄位「$NAME」")
         }
         return MemoryPin(Coordinate(latitude, longitude), name.asString)
     }
 
-    private fun readDouble(pin: JsonObject, index: Int, field: String): Double {
+    private fun readDouble(pin: JsonObject, pinNumber: Int, field: String): Double {
         val value = pin.get(field)
         if (value == null || !value.isJsonPrimitive || !value.asJsonPrimitive.isNumber) {
-            throw MemoryPinFormatException("pin $index has no number field '$field'")
+            throw MemoryPinFormatException("第 $pinNumber 個圖釘缺少數字欄位「$field」")
         }
         return value.asDouble
     }
