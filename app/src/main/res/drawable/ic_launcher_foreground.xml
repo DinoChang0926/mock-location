@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive icon foreground: blue ocean globe with simplified green land.
+     Globe radius 30dp stays inside the 66dp safe zone of the 108dp canvas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#1E63D6"
+        android:pathData="M24,54 A30,30 0 1,1 84,54 A30,30 0 1,1 24,54 Z" />
+    <group>
+        <clip-path android:pathData="M24,54 A30,30 0 1,1 84,54 A30,30 0 1,1 24,54 Z" />
+        <path
+            android:fillColor="#34A853"
+            android:pathData="M36,30 C44,25 58,25 68,29 C77,33 84,40 82,46 C80,51 73,47 69,50 C65,53 61,51 57,48 C52,45 47,47 42,45 C36,43 30,40 30,35 C30,32 33,31 36,30 Z" />
+        <path
+            android:fillColor="#34A853"
+            android:pathData="M33,50 C39,48 46,51 47,57 C48,63 45,70 41,75 C38,79 33,76 31,70 C28,63 27,53 33,50 Z" />
+        <path
+            android:fillColor="#34A853"
+            android:pathData="M63,63 C69,60 77,62 79,67 C81,73 75,78 69,77 C63,76 59,67 63,63 Z" />
+        <path
+            android:fillColor="#34A853"
+            android:pathData="M66,53 C68,52 71,53 70,56 C69,58 66,58 66,56 Z" />
+    </group>
+    <path
+        android:pathData="M24,54 A30,30 0 1,1 84,54 A30,30 0 1,1 24,54 Z"
+        android:strokeColor="#59FFFFFF"
+        android:strokeWidth="2" />
+</vector>
