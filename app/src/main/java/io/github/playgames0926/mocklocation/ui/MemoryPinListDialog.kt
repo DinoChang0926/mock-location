@@ -76,6 +76,8 @@ fun MemoryPinListDialog(
     var movingGroup by remember { mutableStateOf<String?>(null) }
     var deletingGroup by remember { mutableStateOf<String?>(null) }
     var pendingImport by remember { mutableStateOf<PendingImport?>(null) }
+    // Pins read from a file above LARGE_IMPORT_PIN_COUNT, waiting for the user to confirm the import.
+    var largeImport by remember { mutableStateOf<List<MemoryPin>?>(null) }
     // The group the save-as screen is writing; null exports every pin. Saveable, because the Activity can be
     // recreated while the save-as screen is open, and losing it would silently export every pin instead.
     var exportingGroup by rememberSaveable { mutableStateOf<String?>(null) }
@@ -89,16 +91,30 @@ fun MemoryPinListDialog(
         pendingImport = PendingImport(uri, suggestion)
     }
 
+    fun addImportedPins(pins: List<MemoryPin>) {
+        val result = MemoryPinStore.importPins(pins)
+        outcome = TransferOutcome(R.string.memory_import_result, listOf(result.addedCount, result.skippedCount), isError = false)
+    }
+
     fun runImport(uri: Uri, group: String) {
-        outcome = try {
-            val result = MemoryPinStore.importPins(MemoryPinTransfer.readPins(context, uri, MemoryPinBook.normalizeGroupName(group)))
-            TransferOutcome(R.string.memory_import_result, listOf(result.addedCount, result.skippedCount), isError = false)
+        val pins = try {
+            MemoryPinTransfer.readPins(context, uri, MemoryPinBook.normalizeGroupName(group))
         } catch (exception: MemoryPinFormatException) {
-            TransferOutcome(R.string.memory_import_failed, listOf(reason(exception)), isError = true)
+            outcome = TransferOutcome(R.string.memory_import_failed, listOf(reason(exception)), isError = true)
+            return
         } catch (exception: IOException) {
-            TransferOutcome(R.string.memory_import_failed, listOf(reason(exception)), isError = true)
+            outcome = TransferOutcome(R.string.memory_import_failed, listOf(reason(exception)), isError = true)
+            return
         } catch (exception: SecurityException) {
-            TransferOutcome(R.string.memory_import_failed, listOf(reason(exception)), isError = true)
+            outcome = TransferOutcome(R.string.memory_import_failed, listOf(reason(exception)), isError = true)
+            return
+        }
+        // A large file is only warned about, never refused (user's decision on 2026-12-11, #20).
+        if (pins.size > LARGE_IMPORT_PIN_COUNT) {
+            outcome = null
+            largeImport = pins
+        } else {
+            addImportedPins(pins)
         }
     }
 
@@ -325,7 +341,29 @@ fun MemoryPinListDialog(
             onDismiss = { pendingImport = null },
         )
     }
+
+    largeImport?.let { pins ->
+        AlertDialog(
+            onDismissRequest = { largeImport = null },
+            title = { Text(stringResource(R.string.memory_import_large_title)) },
+            text = { Text(stringResource(R.string.memory_import_large_message, pins.size)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    largeImport = null
+                    addImportedPins(pins)
+                }) { Text(stringResource(R.string.memory_import)) }
+            },
+            dismissButton = { TextButton(onClick = { largeImport = null }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
 }
+
+/**
+ * Above this many pins an import asks first. Importing compares each new pin with every stored pin on the main
+ * thread, so a crafted large file can freeze the app [推論: security review of PR #19, not measured]. The user's
+ * largest real file holds 158 pins.
+ */
+private const val LARGE_IMPORT_PIN_COUNT = 1_000
 
 /** A file picked for import, waiting for the user to confirm which group its ungrouped pins go into. */
 private data class PendingImport(val uri: Uri, val suggestedGroup: String)
