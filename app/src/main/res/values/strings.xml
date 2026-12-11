@@ -47,4 +47,20 @@
     <string name="memory_import_failed">匯入失敗，沒有改動任何圖釘：%1$s</string>
     <string name="memory_export_done">已匯出 %1$d 個圖釘</string>
     <string name="memory_export_failed">匯出失敗：%1$s</string>
+    <string name="memory_group_folded">▶ %1$s（%2$d）</string>
+    <string name="memory_group_expanded">▼ %1$s（%2$d）</string>
+    <string name="memory_group_hidden">地圖上已隱藏</string>
+    <string name="action_hide_on_map">隱藏</string>
+    <string name="action_show_on_map">顯示</string>
+    <string name="action_manage">管理</string>
+    <string name="action_move">移動</string>
+    <string name="memory_group_delete">刪除整組</string>
+    <string name="memory_group_move_all">全部移到其他分組</string>
+    <string name="memory_group_move_title">全部移到分組</string>
+    <string name="memory_group_rename_title">分組名稱</string>
+    <string name="memory_move_title">移到分組</string>
+    <string name="memory_import_group_title">匯入到分組</string>
+    <string name="memory_group_hint">可輸入新分組，或點下方既有的分組；留空為「未分類」</string>
+    <string name="memory_group_delete_title">刪除整個分組？</string>
+    <string name="memory_group_delete_message">「%1$s」的 %2$d 個圖釘會一起刪除，無法復原。</string>
 </resources>

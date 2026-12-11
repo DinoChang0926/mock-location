@@ -3,6 +3,7 @@ package io.github.playgames0926.mocklocation.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import io.github.playgames0926.mocklocation.memory.MemoryPin
 import io.github.playgames0926.mocklocation.memory.MemoryPinCodec
@@ -35,19 +36,43 @@ object MemoryPinTransfer {
     /** Cache subfolder shared through the FileProvider; must match res/xml/file_paths.xml. */
     private const val SHARE_FOLDER = "exports"
 
-    fun exportFileName(): String =
-        "mock-location-pins-" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) + ".json"
+    /** Characters file systems reject in a name; a group name may contain any of them. */
+    private val UNSAFE_FILE_NAME_CHARACTERS = Regex("""[\\/:*?"<>|]""")
+
+    private const val JSON_EXTENSION = ".json"
+
+    /** Exporting one group puts its name in the file name, e.g. mock-location-pins-tw-20261211.json. */
+    fun exportFileName(group: String? = null): String {
+        val groupPart = group?.let { name -> UNSAFE_FILE_NAME_CHARACTERS.replace(name, "_") + "-" }.orEmpty()
+        return "mock-location-pins-" + groupPart + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) + JSON_EXTENSION
+    }
+
+    /** The picked file's name without a .json extension, offered as the import group; null when the provider has none. */
+    fun suggestedGroupName(context: Context, uri: Uri): String? {
+        // The name is only a suggestion the user can edit, so a provider refusing the query must not block the import.
+        // [推論] If the provider also refuses to open the file, readPins throws and the import shows that error.
+        val cursor = try {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+        } catch (exception: SecurityException) {
+            null
+        } catch (exception: IllegalArgumentException) {
+            null
+        } ?: return null
+        val displayName = cursor.use { rows -> if (rows.moveToFirst()) rows.getString(0) else null } ?: return null
+        return displayName.removeSuffix(JSON_EXTENSION).trim().ifEmpty { null }
+    }
 
     fun writeText(context: Context, uri: Uri, text: String) {
         val stream = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("無法寫入這個位置")
         stream.use { output -> output.write(text.toByteArray(Charsets.UTF_8)) }
     }
 
-    fun readPins(context: Context, uri: Uri): List<MemoryPin> {
+    /** Pins without a group in the file go into [defaultGroup]; pins exported with a group keep it. */
+    fun readPins(context: Context, uri: Uri, defaultGroup: String): List<MemoryPin> {
         val stream = context.contentResolver.openInputStream(uri) ?: throw IOException("無法開啟這個檔案")
         val bytes = stream.use { input -> readAtMost(input, MAXIMUM_IMPORT_BYTES + 1) }
         if (bytes.size > MAXIMUM_IMPORT_BYTES) throw MemoryPinFormatException("檔案太大（上限 ${MAXIMUM_IMPORT_BYTES / BYTES_PER_MEGABYTE} MB），不像是圖釘檔")
-        return MemoryPinCodec.decode(bytes.toString(Charsets.UTF_8))
+        return MemoryPinCodec.decode(bytes.toString(Charsets.UTF_8), defaultGroup)
     }
 
     /** Used instead of InputStream.readNBytes: [推論] it was added in API 33 per the Android reference, and minSdk is 26. */
@@ -63,9 +88,9 @@ object MemoryPinTransfer {
     }
 
     /** Writes the text to a cache file and returns a chooser that lets the receiving app read it. */
-    fun shareIntent(context: Context, text: String, chooserTitle: String): Intent {
+    fun shareIntent(context: Context, text: String, chooserTitle: String, group: String? = null): Intent {
         val folder = File(context.cacheDir, SHARE_FOLDER).apply { mkdirs() }
-        val file = File(folder, exportFileName())
+        val file = File(folder, exportFileName(group))
         file.writeText(text, Charsets.UTF_8)
         val uri = FileProvider.getUriForFile(context, context.packageName + FILE_PROVIDER_SUFFIX, file)
         val send = Intent(Intent.ACTION_SEND).apply {

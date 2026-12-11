@@ -65,6 +65,9 @@ fun MainScreen() {
     val lastPushedCoordinate by MockLocationStatusHolder.lastPushedCoordinate.collectAsStateWithLifecycle()
     val memoryPins by MemoryPinStore.pins.collectAsStateWithLifecycle()
     val memoryLoadFailed by MemoryPinStore.loadFailed.collectAsStateWithLifecycle()
+    val hiddenGroups by MemoryPinStore.hiddenGroups.collectAsStateWithLifecycle()
+    // Hidden groups stay in the list but leave the map, so they can neither be seen nor tapped there.
+    val mapPins = remember(memoryPins, hiddenGroups) { memoryPins.filter { pin -> pin.group !in hiddenGroups } }
     var showMemoryList by rememberSaveable { mutableStateOf(false) }
     // The coordinate the user pressed Start for; it becomes a pin only once the service has pushed it.
     var pendingStart by remember { mutableStateOf<Coordinate?>(null) }
@@ -179,7 +182,7 @@ fun MainScreen() {
 
         TargetMap(
             target = target,
-            pins = memoryPins,
+            pins = mapPins,
             focusRequest = focusRequest,
             onPick = { coordinate ->
                 coordinateText = coordinate.toText()
