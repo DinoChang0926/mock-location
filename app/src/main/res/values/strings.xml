@@ -27,6 +27,11 @@
     <string name="error_permission_denied">需要定位權限才能開始模擬</string>
 
     <string name="action_memory">記憶</string>
+    <string name="action_clear">清除</string>
+    <string name="action_expand">展開</string>
+    <string name="action_collapse">收回</string>
+    <string name="symbol_expand">▼</string>
+    <string name="symbol_collapse">▲</string>
     <string name="action_close">關閉</string>
     <string name="action_rename">改名</string>
     <string name="action_delete">刪除</string>
