@@ -75,6 +75,37 @@ class MemoryPinCodecTest {
         }
     }
 
+    @Test
+    fun groups_roundTrip() {
+        val pins = listOf(MemoryPin(Coordinate(25.0, 121.5), "a", "台灣"), MemoryPin(Coordinate(26.0, 121.5), "b"))
+        assertEquals(pins, roundTrip(pins))
+    }
+
+    @Test
+    fun missingGroup_storedDataFromBeforeGroups_readsAsUngrouped() {
+        val pins = MemoryPinCodec.decode("[{\"latitude\":25,\"longitude\":121.5,\"name\":\"家\"}]")
+        assertEquals(MemoryPinBook.UNGROUPED, pins.single().group)
+    }
+
+    @Test
+    fun missingOrBlankGroup_goesIntoGivenDefault_presentGroupKept() {
+        val text = "[{\"latitude\":25,\"longitude\":121.5,\"name\":\"a\"}," +
+            "{\"latitude\":26,\"longitude\":121.5,\"name\":\"b\",\"group\":\"  \"}," +
+            "{\"latitude\":27,\"longitude\":121.5,\"name\":\"c\",\"group\":\"日本\"}]"
+        val groups = MemoryPinCodec.decode(text, defaultGroup = "tw").map { pin -> pin.group }
+        assertEquals(listOf("tw", "tw", "日本"), groups)
+    }
+
+    @Test
+    fun nonTextGroup_isRejected() {
+        try {
+            MemoryPinCodec.decode("[{\"latitude\":25,\"longitude\":121.5,\"name\":\"a\",\"group\":5}]")
+            throw AssertionError("expected MemoryPinFormatException")
+        } catch (exception: MemoryPinFormatException) {
+            assertTrue(exception.message, exception.message!!.startsWith("第 1 個圖釘"))
+        }
+    }
+
     /** Editors such as Windows Notepad can save UTF-8 with a byte order mark in front; such a file must still import. */
     @Test
     fun decode_leadingByteOrderMark_isAccepted() {

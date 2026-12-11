@@ -12,13 +12,15 @@ import java.util.Locale
 class MemoryPinFormatException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
- * Pins as a JSON array of {latitude, longitude, name}. Gson's tree API is used instead of reflection,
+ * Pins as a JSON array of {latitude, longitude, name, group}. Gson's tree API is used instead of reflection,
  * so a missing or mistyped field fails with a message instead of producing a pin with a null field.
+ * The group field is optional, so stored data and files from before groups existed still read.
  */
 object MemoryPinCodec {
     private const val LATITUDE = "latitude"
     private const val LONGITUDE = "longitude"
     private const val NAME = "name"
+    private const val GROUP = "group"
     private const val LAST_PRINTABLE_ASCII = '~'
 
     fun encode(pins: List<MemoryPin>): String {
@@ -29,24 +31,26 @@ object MemoryPinCodec {
                     addProperty(LATITUDE, pin.coordinate.latitude)
                     addProperty(LONGITUDE, pin.coordinate.longitude)
                     addProperty(NAME, pin.name)
+                    addProperty(GROUP, pin.group)
                 },
             )
         }
         return escapeNonAscii(array.toString())
     }
 
-    fun decode(text: String): List<MemoryPin> {
+    /** A pin without a group field, or with a blank one, goes into [defaultGroup]. */
+    fun decode(text: String, defaultGroup: String = MemoryPinBook.UNGROUPED): List<MemoryPin> {
         val root = try {
             JsonParser.parseString(text)
         } catch (exception: JsonParseException) {
             throw MemoryPinFormatException("不是有效的 JSON 檔", exception)
         }
         if (!root.isJsonArray) throw MemoryPinFormatException("檔案內容不是圖釘清單")
-        return root.asJsonArray.mapIndexed { index, element -> decodePin(index, element) }
+        return root.asJsonArray.mapIndexed { index, element -> decodePin(index, element, defaultGroup) }
     }
 
     /** Messages are shown to the user, so pins are counted from 1. */
-    private fun decodePin(index: Int, element: JsonElement): MemoryPin {
+    private fun decodePin(index: Int, element: JsonElement, defaultGroup: String): MemoryPin {
         val pinNumber = index + 1
         if (!element.isJsonObject) throw MemoryPinFormatException("第 $pinNumber 個圖釘格式不對")
         val pin = element.asJsonObject
@@ -61,7 +65,12 @@ object MemoryPinCodec {
         if (name == null || !name.isJsonPrimitive || !name.asJsonPrimitive.isString) {
             throw MemoryPinFormatException("第 $pinNumber 個圖釘缺少文字欄位「$NAME」")
         }
-        return MemoryPin(Coordinate(latitude, longitude), name.asString)
+        val group = pin.get(GROUP)
+        if (group != null && (!group.isJsonPrimitive || !group.asJsonPrimitive.isString)) {
+            throw MemoryPinFormatException("第 $pinNumber 個圖釘的「$GROUP」欄位不是文字")
+        }
+        val groupName = group?.asString?.trim().orEmpty().ifEmpty { defaultGroup }
+        return MemoryPin(Coordinate(latitude, longitude), name.asString, MemoryPinBook.normalizeGroupName(groupName))
     }
 
     private fun readDouble(pin: JsonObject, pinNumber: Int, field: String): Double {
