@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the export subfolder of the cache is shareable; it holds the pin files written for the share menu. -->
+<paths>
+    <cache-path name="exports" path="exports/" />
+</paths>

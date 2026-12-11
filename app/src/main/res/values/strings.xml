@@ -27,6 +27,11 @@
     <string name="error_permission_denied">需要定位權限才能開始模擬</string>
 
     <string name="action_memory">記憶</string>
+    <string name="action_clear">清除</string>
+    <string name="action_expand">展開</string>
+    <string name="action_collapse">收回</string>
+    <string name="symbol_expand">▼</string>
+    <string name="symbol_collapse">▲</string>
     <string name="action_close">關閉</string>
     <string name="action_rename">改名</string>
     <string name="action_delete">刪除</string>
@@ -39,4 +44,30 @@
     <string name="memory_rename_hint">留空會改回座標文字</string>
     <string name="memory_delete_title">刪除圖釘？</string>
     <string name="memory_delete_message">「%1$s」刪除後無法復原。</string>
+    <string name="memory_import">匯入</string>
+    <string name="memory_import_large_title">圖釘數量很多</string>
+    <string name="memory_import_large_message">這個檔有 %1$d 個圖釘。數量很多，匯入時 App 可能會停頓一段時間；放進「未分類」的圖釘之後只能一個一個刪除。確定要匯入嗎？</string>
+    <string name="memory_export">匯出檔案</string>
+    <string name="memory_share">分享</string>
+    <string name="memory_share_chooser">分享記憶圖釘</string>
+    <string name="memory_import_result">匯入完成：新增 %1$d 個，略過 %2$d 個（20 公尺內已有圖釘）</string>
+    <string name="memory_import_failed">匯入失敗，沒有改動任何圖釘：%1$s</string>
+    <string name="memory_export_done">已匯出 %1$d 個圖釘</string>
+    <string name="memory_export_failed">匯出失敗：%1$s</string>
+    <string name="memory_group_folded">▶ %1$s（%2$d）</string>
+    <string name="memory_group_expanded">▼ %1$s（%2$d）</string>
+    <string name="memory_group_hidden">地圖上已隱藏</string>
+    <string name="action_hide_on_map">隱藏</string>
+    <string name="action_show_on_map">顯示</string>
+    <string name="action_manage">管理</string>
+    <string name="action_move">移動</string>
+    <string name="memory_group_delete">刪除整組</string>
+    <string name="memory_group_move_all">全部移到其他分組</string>
+    <string name="memory_group_move_title">全部移到分組</string>
+    <string name="memory_group_rename_title">分組名稱</string>
+    <string name="memory_move_title">移到分組</string>
+    <string name="memory_import_group_title">匯入到分組</string>
+    <string name="memory_group_hint">可輸入新分組，或點下方既有的分組；留空為「未分類」</string>
+    <string name="memory_group_delete_title">刪除整個分組？</string>
+    <string name="memory_group_delete_message">「%1$s」的 %2$d 個圖釘會一起刪除，無法復原。</string>
 </resources>

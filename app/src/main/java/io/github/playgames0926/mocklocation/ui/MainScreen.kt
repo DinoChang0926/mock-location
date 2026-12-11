@@ -32,6 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -65,7 +67,11 @@ fun MainScreen() {
     val lastPushedCoordinate by MockLocationStatusHolder.lastPushedCoordinate.collectAsStateWithLifecycle()
     val memoryPins by MemoryPinStore.pins.collectAsStateWithLifecycle()
     val memoryLoadFailed by MemoryPinStore.loadFailed.collectAsStateWithLifecycle()
+    val hiddenGroups by MemoryPinStore.hiddenGroups.collectAsStateWithLifecycle()
+    // Hidden groups stay in the list but leave the map, so they can neither be seen nor tapped there.
+    val mapPins = remember(memoryPins, hiddenGroups) { memoryPins.filter { pin -> pin.group !in hiddenGroups } }
     var showMemoryList by rememberSaveable { mutableStateOf(false) }
+    var actionsExpanded by rememberSaveable { mutableStateOf(false) }
     // The coordinate the user pressed Start for; it becomes a pin only once the service has pushed it.
     var pendingStart by remember { mutableStateOf<Coordinate?>(null) }
     var target by rememberSaveable(stateSaver = coordinateSaver) { mutableStateOf(null) }
@@ -172,14 +178,40 @@ fun MainScreen() {
             Button(onClick = { applyCoordinateText() }) {
                 Text(stringResource(R.string.action_apply))
             }
-            OutlinedButton(onClick = { showMemoryList = true }) {
-                Text(stringResource(R.string.action_memory))
+            val toggleDescription = stringResource(if (actionsExpanded) R.string.action_collapse else R.string.action_expand)
+            OutlinedButton(
+                onClick = { actionsExpanded = !actionsExpanded },
+                modifier = Modifier.semantics { contentDescription = toggleDescription },
+            ) {
+                Text(stringResource(if (actionsExpanded) R.string.symbol_collapse else R.string.symbol_expand))
+            }
+        }
+
+        // Only the toggle above changes actionsExpanded, so the row stays open after Memory or Clear.
+        if (actionsExpanded) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            ) {
+                OutlinedButton(onClick = { showMemoryList = true }) {
+                    Text(stringResource(R.string.action_memory))
+                }
+                // Clears only the typed text; the map target and a running mock are left as they are.
+                OutlinedButton(
+                    onClick = {
+                        coordinateText = ""
+                        coordinateError = null
+                    },
+                    enabled = coordinateText.isNotEmpty() || coordinateError != null,
+                ) {
+                    Text(stringResource(R.string.action_clear))
+                }
             }
         }
 
         TargetMap(
             target = target,
-            pins = memoryPins,
+            pins = mapPins,
             focusRequest = focusRequest,
             onPick = { coordinate ->
                 coordinateText = coordinate.toText()
