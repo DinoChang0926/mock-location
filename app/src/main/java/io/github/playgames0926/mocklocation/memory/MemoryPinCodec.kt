@@ -22,6 +22,7 @@ object MemoryPinCodec {
     private const val NAME = "name"
     private const val GROUP = "group"
     private const val LAST_PRINTABLE_ASCII = '~'
+    const val MAXIMUM_TEXT_LENGTH = 100
 
     fun encode(pins: List<MemoryPin>): String {
         val array = JsonArray()
@@ -71,6 +72,21 @@ object MemoryPinCodec {
         }
         val groupName = group?.asString?.trim().orEmpty().ifEmpty { defaultGroup }
         return MemoryPin(Coordinate(latitude, longitude), name.asString, MemoryPinBook.normalizeGroupName(groupName))
+    }
+
+    /**
+     * Cuts imported names and group names down to [MAXIMUM_TEXT_LENGTH] characters, so one crafted file cannot
+     * put a million-character label on the list (user's decision on 2026-12-11, #23: shorten instead of refusing).
+     * Only imports call this; data already on the phone, including names the user typed, is read unchanged.
+     */
+    fun limitTextLength(pins: List<MemoryPin>): List<MemoryPin> = pins.map { pin ->
+        pin.copy(name = limitLength(pin.name), group = MemoryPinBook.normalizeGroupName(limitLength(pin.group)))
+    }
+
+    /** Counts code points, so an emoji is never split into a lone surrogate. */
+    private fun limitLength(text: String): String {
+        if (text.codePointCount(0, text.length) <= MAXIMUM_TEXT_LENGTH) return text
+        return text.substring(0, text.offsetByCodePoints(0, MAXIMUM_TEXT_LENGTH))
     }
 
     private fun readDouble(pin: JsonObject, pinNumber: Int, field: String): Double {

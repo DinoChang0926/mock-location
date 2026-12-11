@@ -97,6 +97,47 @@ class MemoryPinCodecTest {
     }
 
     @Test
+    fun limitTextLength_longNameAndGroup_areShortenedTo100Characters() {
+        val longText = "長".repeat(1_000)
+        val text = "[{\"latitude\":25,\"longitude\":121.5,\"name\":\"$longText\",\"group\":\"$longText\"}]"
+        val pin = MemoryPinCodec.limitTextLength(MemoryPinCodec.decode(text)).single()
+        assertEquals("長".repeat(MemoryPinCodec.MAXIMUM_TEXT_LENGTH), pin.name)
+        assertEquals("長".repeat(MemoryPinCodec.MAXIMUM_TEXT_LENGTH), pin.group)
+    }
+
+    /** The group taken from the file name (the default group) is shortened too, not only the file's own field. */
+    @Test
+    fun limitTextLength_longDefaultGroup_isShortened() {
+        val longGroup = "g".repeat(300)
+        val decoded = MemoryPinCodec.decode("[{\"latitude\":25,\"longitude\":121.5,\"name\":\"a\"}]", defaultGroup = longGroup)
+        assertEquals("g".repeat(MemoryPinCodec.MAXIMUM_TEXT_LENGTH), MemoryPinCodec.limitTextLength(decoded).single().group)
+    }
+
+    /** Data already on the phone is read through decode alone and must come back unchanged, however long. */
+    @Test
+    fun decode_alone_keepsLongNames() {
+        val longText = "a".repeat(500)
+        val pin = MemoryPinCodec.decode("[{\"latitude\":25,\"longitude\":121.5,\"name\":\"$longText\",\"group\":\"$longText\"}]").single()
+        assertEquals(longText, pin.name)
+        assertEquals(longText, pin.group)
+    }
+
+    @Test
+    fun limitTextLength_nameOfExactly100Characters_isKept() {
+        val exact = "a".repeat(MemoryPinCodec.MAXIMUM_TEXT_LENGTH)
+        val decoded = MemoryPinCodec.decode("[{\"latitude\":25,\"longitude\":121.5,\"name\":\"$exact\"}]")
+        assertEquals(exact, MemoryPinCodec.limitTextLength(decoded).single().name)
+    }
+
+    /** An emoji is two UTF-16 units; shortening must count it as one character and never cut it in half. */
+    @Test
+    fun limitTextLength_countsEmojiAsOneCharacter_neverSplitsIt() {
+        val emoji = "\uD83D\uDE00"
+        val decoded = MemoryPinCodec.decode("[{\"latitude\":25,\"longitude\":121.5,\"name\":\"${emoji.repeat(150)}\"}]")
+        assertEquals(emoji.repeat(MemoryPinCodec.MAXIMUM_TEXT_LENGTH), MemoryPinCodec.limitTextLength(decoded).single().name)
+    }
+
+    @Test
     fun nonTextGroup_isRejected() {
         try {
             MemoryPinCodec.decode("[{\"latitude\":25,\"longitude\":121.5,\"name\":\"a\",\"group\":5}]")

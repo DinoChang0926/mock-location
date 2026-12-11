@@ -72,7 +72,7 @@ object MemoryPinTransfer {
         val stream = context.contentResolver.openInputStream(uri) ?: throw IOException("無法開啟這個檔案")
         val bytes = stream.use { input -> readAtMost(input, MAXIMUM_IMPORT_BYTES + 1) }
         if (bytes.size > MAXIMUM_IMPORT_BYTES) throw MemoryPinFormatException("檔案太大（上限 ${MAXIMUM_IMPORT_BYTES / BYTES_PER_MEGABYTE} MB），不像是圖釘檔")
-        return MemoryPinCodec.decode(bytes.toString(Charsets.UTF_8), defaultGroup)
+        return MemoryPinCodec.limitTextLength(MemoryPinCodec.decode(bytes.toString(Charsets.UTF_8), defaultGroup))
     }
 
     /** Used instead of InputStream.readNBytes: [推論] it was added in API 33 per the Android reference, and minSdk is 26. */
