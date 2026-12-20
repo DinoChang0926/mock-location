@@ -17,7 +17,7 @@
 ## 開發流程
 
 ```mermaid
-flowchart LR
+flowchart TB
     A[提出需求] --> B[Agent 開工單<br/>寫實作計劃]
     B --> C{{我同意計劃}}
     C --> D[Agent 實作]
